@@ -23,7 +23,7 @@ from sklearn.metrics import mean_absolute_error, r2_score
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from allegro_graph_pipeline import (
-    create_DGL_g,
+    create_torch_graph,
     get_allegro_model_transforms,
     intersect_graphs,
     transform_ase_atoms,
@@ -99,7 +99,7 @@ class AllegroEijIcoxxAnalyzer:
             with torch.no_grad():
                 output = self.model(data)
 
-            g_allegro = create_DGL_g(ase_atoms=ase_atoms, output=output)
+            g_allegro = create_torch_graph(ase_atoms=ase_atoms, output=output)
             g_icoxx = Icoxx2Graph(bond_length_cutoff=6).get_graph(
                 path_to_structure=cont_path,
                 path_to_icohplist=icohp_path,
@@ -112,7 +112,7 @@ class AllegroEijIcoxxAnalyzer:
             icohp_chunks.append(g_intersect.edata['g2_ICOHPs'].unsqueeze(-1).cpu()) # [# edges, 1]
             icobi_chunks.append(g_intersect.edata['g2_ICOBIs'].unsqueeze(-1).cpu()) # [# edges, 1]
             d_chunks.append(g_intersect.edata['g2_bond_dist'].unsqueeze(-1).cpu()) # [# edges, 1]
-            mat_id_chunks.append(np.array([mat_id]*g_intersect.num_edges()))
+            mat_id_chunks.append(np.array([mat_id]*g_intersect.num_edges))
 
         self.ids = np.concatenate(mat_id_chunks) 
         self.Eijs = torch.cat(Eij_chunks, dim=0).float().cpu() # [# edges, 1]
