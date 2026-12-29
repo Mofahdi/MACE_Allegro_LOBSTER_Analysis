@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import dgl
 import torch
 from ase import Atoms
 from ase.io import read
@@ -13,6 +12,8 @@ from nequip.model import ModelFromPackage
 from nequip.nn._graph_mixin import SequentialGraphNetwork
 from nequip.nn.graph_model import GraphModel
 from nequip.nn.misc import SaveForOutput
+
+from torch_graph import TorchGraph
 
 
 #############################################
@@ -102,8 +103,8 @@ def transform_ase_atoms(
     return ase_atoms, data
 
 
-def create_DGL_g(ase_atoms: Atoms, output: dict[str, Any]) -> dgl.DGLGraph:
-    """Build a DGL graph from a model output dictionary.
+def create_torch_graph(ase_atoms: Atoms, output: dict[str, Any]) -> TorchGraph:
+    """Build a Torch graph from a model output dictionary.
 
     Args:
         ase_atoms: ASE structure used to determine the graph node count.
@@ -111,30 +112,35 @@ def create_DGL_g(ase_atoms: Atoms, output: dict[str, Any]) -> dgl.DGLGraph:
             Allegro model.
 
     Returns:
-        A DGL graph populated with the model's node and edge features.
+        A graph populated with the model's node and edge feature tensors.
     """
-    g = dgl.graph((output['edge_index'][0], output['edge_index'][1]), num_nodes=len(list(ase_atoms.symbols)))
-    g.ndata['pos']=output['pos']
-    g.ndata['atomic_energy']=output['atomic_energy']
-    g.ndata['atom_types']=output['atom_types']
-    #g.ndata['']=output['']
+    src, dst = output["edge_index"].to(dtype=torch.long)
+    return TorchGraph(
+        num_nodes=len(ase_atoms),
+        src=src,
+        dst=dst,
+        ndata={
+            "pos": output["pos"],
+            "atomic_energy": output["atomic_energy"],
+            "atom_types": output["atom_types"],
+        },
+        edata={
+            "edge_cell_shift": output["edge_cell_shift"],
+            "edge_vectors": output["edge_vectors"],
+            "edge_lengths": output["edge_lengths"],
+            "normed_edge_lengths": output["normed_edge_lengths"],
+            "edge_features": output["edge_features"],
+            "edge_energy": output["edge_energy"],
+        },
+    )
 
-    g.edata['edge_cell_shift']=output['edge_cell_shift']
-    g.edata['edge_vectors']=output['edge_vectors']
-    g.edata['edge_lengths']=output['edge_lengths']
-    g.edata['normed_edge_lengths']=output['normed_edge_lengths']
-    g.edata['edge_features']=output['edge_features']
-    g.edata['edge_energy']=output['edge_energy']
-    #g.edata['']=output['']
-
-    return g
 
 def intersect_graphs(
-    g1: dgl.DGLGraph,
-    g2: dgl.DGLGraph,
+    g1: TorchGraph,
+    g2: TorchGraph,
     edge_key: str,
-) -> dgl.DGLGraph:
-    """Create a graph containing the edge intersection between two DGL graphs.
+) -> TorchGraph:
+    """Create a graph containing the edge intersection between two Torch graphs.
 
     Args:
         g1: Reference graph whose edges are used to define the match set.
@@ -145,8 +151,8 @@ def intersect_graphs(
         A new graph containing the matched edges from ``g2`` and the associated
         node and edge features from both input graphs.
     """
-    src1, dst1 = g1.edges()
-    src2, dst2 = g2.edges()
+    src1, dst1 = g1.src, g1.dst
+    src2, dst2 = g2.src, g2.dst
 
     key1 = g1.edata[edge_key]
     key2 = g2.edata[edge_key]
@@ -185,34 +191,19 @@ def intersect_graphs(
         device=g1.device,
     )
 
-    # Build graph using the matching edges from G2
-    g3 = dgl.graph(
-        (
-            src2[g2_keep],
-            dst2[g2_keep],
-        ),
-        num_nodes=g2.num_nodes(),
-        device=g2.device,
+    return TorchGraph(
+        num_nodes=g2.num_nodes,
+        src=src2[g2_keep],
+        dst=dst2[g2_keep],
+        ndata={
+            **{f"g2_{name}": feat for name, feat in g2.ndata.items()},
+            **{f"g1_{name}": feat for name, feat in g1.ndata.items()},
+        },
+        edata={
+            **{f"g2_{name}": feat[g2_keep] for name, feat in g2.edata.items()},
+            **{
+                f"g1_{name}": feat[g1_matching_ids]
+                for name, feat in g1.edata.items()
+            },
+        },
     )
-
-    # --------------------------------------------------
-    # Node features
-    # --------------------------------------------------
-
-    for name, feat in g2.ndata.items():
-        g3.ndata[f"g2_{name}"] = feat
-
-    for name, feat in g1.ndata.items():
-        g3.ndata[f"g1_{name}"] = feat
-
-    # --------------------------------------------------
-    # Edge features
-    # --------------------------------------------------
-
-    for name, feat in g2.edata.items():
-        g3.edata[f"g2_{name}"] = feat[g2_keep]
-
-    for name, feat in g1.edata.items():
-        g3.edata[f"g1_{name}"] = feat[g1_matching_ids]
-
-    return g3
