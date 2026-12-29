@@ -3,13 +3,13 @@ from __future__ import annotations
 import warnings
 from collections.abc import Sequence
 
-import dgl
 import numpy as np
 import torch
 from ase import Atoms
 from ase.io import read
 
 from nbrs_map import icoxx_struc_fxn
+from torch_graph import TorchGraph
 
 warnings.simplefilter("ignore")
 
@@ -18,7 +18,7 @@ torch.set_default_dtype(default_dtype)
 
 
 class Icoxx2Graph:
-    """Construct a DGL graph from an ASE structure and ICOXX bonding data."""
+    """Construct a Torch graph from an ASE structure and ICOXX bonding data."""
 
     def __init__(self, bond_length_cutoff: float | None = None) -> None:
         """Initialize the graph builder.
@@ -34,8 +34,8 @@ class Icoxx2Graph:
         path_to_structure: str,
         path_to_icohplist: str,
         path_to_icobilist: str,
-    ) -> dgl.DGLGraph:
-        """Build a DGL graph from a structure file and ICOHP/ICOBI list files.
+    ) -> TorchGraph:
+        """Build a Torch graph from a structure file and ICOHP/ICOBI list files.
 
         Args:
             path_to_structure: Path to the atomic structure file, typically a
@@ -44,7 +44,7 @@ class Icoxx2Graph:
             path_to_icobilist: Path to the ICOBI list file.
 
         Returns:
-            A DGL graph whose nodes contain atomic attributes and whose edges
+            A Torch graph whose nodes contain atomic attributes and whose edges
             contain bond features such as ICOHP, ICOBI, periodic offsets, and
             bond vectors/distances.
         """
@@ -111,8 +111,8 @@ class Icoxx2Graph:
         frac_coords: np.ndarray,
         icohps: Sequence[float],
         icobis: Sequence[float],
-    ) -> dgl.DGLGraph:
-        """Construct a DGL graph from processed atomic and bond-level data.
+    ) -> TorchGraph:
+        """Construct a Torch graph from processed atomic and bond-level data.
 
         Args:
             atoms: ASE structure object containing atomic species and positions.
@@ -125,34 +125,42 @@ class Icoxx2Graph:
             icobis: ICOBI values associated with each bond.
 
         Returns:
-            A DGL graph with atom and edge attributes for downstream ML or
+            A Torch graph with atom and edge attributes for downstream ML or
             bonding analysis workflows.
         """
         u = torch.tensor(src_id, dtype=torch.long)
         v = torch.tensor(dst_id, dtype=torch.long)
-        graph: dgl.DGLGraph = dgl.graph((u, v), num_nodes=len(atoms))
 
         lattice = torch.tensor(np.asarray(lattice_matrix), dtype=default_dtype)
-        graph.ndata["Z"] = torch.tensor(atoms.get_atomic_numbers())
-        graph.ndata["pos"] = torch.as_tensor(atoms.positions.copy(), dtype=default_dtype)
-        graph.ndata["frac_coords"] = torch.tensor(frac_coords, dtype=default_dtype)
-
-        graph.edata["ICOHPs"] = torch.tensor(icohps, dtype=default_dtype)
-        graph.edata["ICOBIs"] = torch.tensor(icobis, dtype=default_dtype)
+        ndata = {
+            "Z": torch.tensor(atoms.get_atomic_numbers()),
+            "pos": torch.as_tensor(atoms.positions.copy(), dtype=default_dtype),
+            "frac_coords": torch.tensor(frac_coords, dtype=default_dtype),
+        }
+        edata = {
+            "ICOHPs": torch.tensor(icohps, dtype=default_dtype),
+            "ICOBIs": torch.tensor(icobis, dtype=default_dtype),
+        }
 
         pbc_offset = torch.tensor(np.asarray(images), dtype=default_dtype)
-        graph.edata["edge_cell_shift"] = pbc_offset
-        graph.edata["pbc_offshift"] = torch.matmul(graph.edata["edge_cell_shift"], lattice[0])
+        edata["edge_cell_shift"] = pbc_offset
+        edata["pbc_offshift"] = torch.matmul(edata["edge_cell_shift"], lattice[0])
 
-        dst_pos = graph.ndata["pos"][graph.edges()[1]] + graph.edata["pbc_offshift"]
-        src_pos = graph.ndata["pos"][graph.edges()[0]]
+        dst_pos = ndata["pos"][v] + edata["pbc_offshift"]
+        src_pos = ndata["pos"][u]
         bond_vec = dst_pos - src_pos
         bond_dist = torch.norm(bond_vec, dim=1)
 
-        graph.edata["bond_vec"] = bond_vec
-        graph.edata["bond_dist"] = bond_dist
+        edata["bond_vec"] = bond_vec
+        edata["bond_dist"] = bond_dist
 
-        return graph
+        return TorchGraph(
+            num_nodes=len(atoms),
+            src=u,
+            dst=v,
+            ndata=ndata,
+            edata=edata,
+        )
 
 
 if __name__ == "__main__":
