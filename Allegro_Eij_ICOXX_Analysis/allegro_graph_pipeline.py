@@ -103,6 +103,45 @@ def transform_ase_atoms(
     return ase_atoms, data
 
 
+def reverse_edge_ids(edge_index: torch.Tensor, edge_cell_shift: torch.Tensor) -> torch.Tensor:
+    """Find, for every edge, the index of its reverse edge.
+
+    The reverse of edge ``(src, dst, shift)`` is ``(dst, src, -shift)``.
+
+    Args:
+        edge_index: Edge indices of shape ``[2, # edges]``.
+        edge_cell_shift: Periodic cell shifts of shape ``[# edges, 3]``.
+
+    Returns:
+        A tensor of shape ``[# edges]`` with the index of each edge's reverse edge.
+
+    Raises:
+        ValueError: If some edge has no reverse edge in the graph.
+    """
+    src, dst = edge_index
+    shift = edge_cell_shift.round().to(dtype=torch.long)
+    num_edges = src.shape[0]
+
+    forward_keys = torch.cat((src[:, None], dst[:, None], shift), dim=1)
+    reverse_keys = torch.cat((dst[:, None], src[:, None], -shift), dim=1)
+
+    # Give every distinct (src, dst, shift) key an id, then look up reverse keys.
+    unique_keys, key_ids = torch.unique(
+        torch.cat((forward_keys, reverse_keys), dim=0), dim=0, return_inverse=True
+    )
+    forward_ids, reverse_ids = key_ids[:num_edges], key_ids[num_edges:]
+
+    edge_of_key = torch.full(
+        (unique_keys.shape[0],), -1, dtype=torch.long, device=edge_index.device
+    )
+    edge_of_key[forward_ids] = torch.arange(num_edges, device=edge_index.device)
+    reverse = edge_of_key[reverse_ids]
+
+    if (reverse < 0).any():
+        raise ValueError(f"{int((reverse < 0).sum())} edges have no reverse edge.")
+    return reverse
+
+
 def create_torch_graph(ase_atoms: Atoms, output: dict[str, Any]) -> TorchGraph:
     """Build a Torch graph from a model output dictionary.
 
@@ -112,9 +151,14 @@ def create_torch_graph(ase_atoms: Atoms, output: dict[str, Any]) -> TorchGraph:
             Allegro model.
 
     Returns:
-        A graph populated with the model's node and edge feature tensors.
+        A graph populated with the model's node and edge feature tensors. The
+        ``sym_edge_features`` and ``sym_edge_energy`` entries hold the average
+        of each edge's value and its reverse edge's value, so that
+        ``i -> j`` and ``j -> i`` have the same value.
     """
-    src, dst = output["edge_index"].to(dtype=torch.long)
+    edge_index = output["edge_index"].to(dtype=torch.long)
+    src, dst = edge_index
+    reverse = reverse_edge_ids(edge_index, output["edge_cell_shift"])
     return TorchGraph(
         num_nodes=len(ase_atoms),
         src=src,
@@ -131,6 +175,8 @@ def create_torch_graph(ase_atoms: Atoms, output: dict[str, Any]) -> TorchGraph:
             "normed_edge_lengths": output["normed_edge_lengths"],
             "edge_features": output["edge_features"],
             "edge_energy": output["edge_energy"],
+            "sym_edge_features": (output["edge_features"] + output["edge_features"][reverse]) / 2,
+            "sym_edge_energy": (output["edge_energy"] + output["edge_energy"][reverse]) / 2,
         },
     )
 
