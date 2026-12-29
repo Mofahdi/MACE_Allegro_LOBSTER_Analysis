@@ -2,6 +2,9 @@
 
 This workflow loads crystal-structure metadata, runs a trained Allegro model, intersects the Allegro edge graph with ICOXX bond data from Lobster, and then analyzes how the Allegro edge energy $E_{ij}$ relates to bond distance, ICOHP, ICOBI, and learned edge-feature embeddings.
 
+The graph data is stored using PyTorch tensors: `src` and `dst` hold edge
+connectivity, with node and edge attributes in `ndata` and `edata` dictionaries.
+
 The current pipeline includes:
 
 - edge-level extraction of paired Allegro and ICOXX quantities
@@ -15,6 +18,7 @@ The current pipeline includes:
 - `allegro_eij_icoxx_analysis.py` — main analysis class, plotting functions, and regression workflow
 - `allegro_graph_pipeline.py` — model loading, graph construction, and graph transforms
 - `icoxx_graph.py` — ICOXX graph conversion and bond parsing
+- `torch_graph.py` — Torch-native graph container used by both graph builders
 - `distance_correlation.py` — bootstrap-based distance-correlation utilities
 - `run_allegro_eij_icoxx_analysis.py` — command-line entry point for the full analysis
 - `README.md` — project usage and output description
@@ -25,7 +29,6 @@ This project is built around the following stack:
 
 - Python 3.12.13
 - PyTorch 2.4.0
-- DGL 2.4.0+cu124
 - ASE 3.29.0
 - scikit-learn 1.9.0
 - pandas 3.0.6
@@ -47,13 +50,7 @@ conda create -n allegro_icoxx python=3.12.13
 conda activate allegro_icoxx
 ```
 
-Then, install DGL with the correct PyTorch/CUDA wheel for this environment:
-
-```bash
-pip install dgl -f https://data.dgl.ai/wheels/torch-2.4/cu124/repo.html
-```
-
-Then install the remaining Python dependencies from the requirements file:
+Install the project dependencies from the requirements file:
 
 ```bash
 pip install -r requirements.txt
