@@ -177,13 +177,14 @@ class AllegroEijIcoxxAnalyzer:
             Eij_icoxx_plot_name: File name used when saving the figure.
             dpi: Resolution used for saved plots.
             extension: File extension to append to the plot filename, including the leading dot (e.g., ".png").
-            sym: If True, use the symmetric Eijs and save the outputs in the "sym" subfolder (otherwise "nonsym").
+            sym: If True, use the symmetric Eijs and save the outputs in the "sym" subfolder with a "_sym" file-name suffix (otherwise "nonsym").
 
         Returns:
             A tuple of Pearson correlation and distance-correlation values.
         """
         Eijs = self.symEijs if sym else self.Eijs
         eij_dir = self.output_dir(self.EijAnalysis, sym)
+        suffix = "_sym" if sym else ""
 
         #plt.figure(figsize=(4.4, 3.5))
         #plt.scatter(self.d, self.Eijs, c="#E6A700", alpha=0.1, s = 10)
@@ -253,11 +254,11 @@ class AllegroEijIcoxxAnalyzer:
         )
         plt.tight_layout()
         if save_plot:
-            plt.savefig(os.path.join(eij_dir, Eij_icoxx_plot_name+extension), dpi=dpi)
+            plt.savefig(os.path.join(eij_dir, Eij_icoxx_plot_name+suffix+extension), dpi=dpi)
         plt.show()
 
         pd.DataFrame({"bond distance": self.d.squeeze(), "Eij": Eijs.squeeze()}).to_csv(
-            os.path.join(eij_dir, "Eij_vs_distance_data.csv"),
+            os.path.join(eij_dir, f"Eij_vs_distance_data{suffix}.csv"),
             index=False,
         )
 
@@ -292,13 +293,14 @@ class AllegroEijIcoxxAnalyzer:
             save_plot: If True, save the figure to disk.
             Eij_icoxx_plot_name: File name used when saving the figure.
             dpi: Resolution used for saved plots.
-            sym: If True, use the symmetric Eijs and save the outputs in the "sym" subfolder (otherwise "nonsym").
+            sym: If True, use the symmetric Eijs and save the outputs in the "sym" subfolder with a "_sym" file-name suffix (otherwise "nonsym").
 
         Returns:
             A tuple of Pearson correlation and distance-correlation values.
         """
         Eijs = self.symEijs if sym else self.Eijs
         eij_dir = self.output_dir(self.EijAnalysis, sym)
+        suffix = "_sym" if sym else ""
 
         icoxxs = self.icohps if icohp else self.icobis
         xlabel = 'ICOHP (eV)' if icohp else 'ICOBI'
@@ -371,12 +373,12 @@ class AllegroEijIcoxxAnalyzer:
         )
         plt.tight_layout()
         if save_plot:
-            plt.savefig(os.path.join(eij_dir, Eij_icoxx_plot_name+extension), dpi=dpi)
+            plt.savefig(os.path.join(eij_dir, Eij_icoxx_plot_name+suffix+extension), dpi=dpi)
         plt.show()
 
         label = "ICOHP" if icohp else "ICOBI"
         pd.DataFrame({'id': self.ids, xlabel: icoxxs.squeeze(), "Eij": Eijs.squeeze()}).to_csv(
-            os.path.join(eij_dir, f"Eij_vs_{label.lower()}_data.csv"),
+            os.path.join(eij_dir, f"Eij_vs_{label.lower()}_data{suffix}.csv"),
             index=False,
         )
         dcor_icoxx = dcor.distance_correlation(np.asarray(Eijs.numpy().reshape(-1), dtype=np.float64), 
@@ -402,13 +404,14 @@ class AllegroEijIcoxxAnalyzer:
             icohp (bool): If True, predict ICOHP; otherwise predict ICOBI.
             dpi (int): DPI for the saved regression plot.
             sym (bool): If True, use the symmetric xij features and save the outputs in the
-                "sym" subfolder (otherwise "nonsym"). Both use the same train/test split.
+                "sym" subfolder with a "_sym" file-name suffix (otherwise "nonsym"). Both use the same train/test split.
 
         Returns:
             None. Prints MAE and R^2, saves the model, and saves the
             actual-vs-predicted plot.
         """
         lp_dir = self.output_dir(self.lp, sym)
+        suffix = "_sym" if sym else ""
 
         mat_df = self.df.copy()
         ids = self.ids
@@ -501,7 +504,7 @@ class AllegroEijIcoxxAnalyzer:
 
         model = LinearRegression()
         model.fit(X_train, y_train)
-        model_path = os.path.join(lp_dir, "linear_probe_ICOHP_model.pkl" if icohp else "linear_probe_ICOBI_model.pkl")
+        model_path = os.path.join(lp_dir, f"linear_probe_ICOHP_model{suffix}.pkl" if icohp else f"linear_probe_ICOBI_model{suffix}.pkl")
         with open(model_path, "wb") as f:
             pickle.dump(model, f)
         y_pred = model.predict(X_test)
@@ -510,7 +513,7 @@ class AllegroEijIcoxxAnalyzer:
                         'id': ids_test,
                         'true_icohp' if icohp else 'true_icobi': y_test,
                         'pred_icohp' if icohp else 'pred_icobi': y_pred,
-                      }).to_csv(os.path.join(lp_dir, 'linear_probe_ICOHP_results.csv' if icohp else 'linear_probe_ICOBI_results.csv'),
+                      }).to_csv(os.path.join(lp_dir, f'linear_probe_ICOHP_results{suffix}.csv' if icohp else f'linear_probe_ICOBI_results{suffix}.csv'),
                                 index=False,)
         
         #print("Regression coefficients:", model.coef_)
@@ -551,7 +554,7 @@ class AllegroEijIcoxxAnalyzer:
 
         #plt.legend(loc='upper left', frameon=False)
         plt.tight_layout()
-        plt.savefig(os.path.join(lp_dir, "linear_probe_ICOHP"+extension if icohp else "linear_probe_ICOBI"+extension), dpi=dpi)
+        plt.savefig(os.path.join(lp_dir, "linear_probe_ICOHP"+suffix+extension if icohp else "linear_probe_ICOBI"+suffix+extension), dpi=dpi)
         #plt.show()
         plt.close()
 
@@ -576,7 +579,7 @@ class AllegroEijIcoxxAnalyzer:
             PCAXijFeats_dist_plot_name: Output filename for the saved figure.
             dpi: Saved-figure resolution.
             sym: If True, use the PCA of the symmetric xij features (from
-                ``PCA_symXij``) and save the outputs in the "sym" subfolder (otherwise "nonsym").
+                ``PCA_symXij``) and save the outputs in the "sym" subfolder with a "_sym" file-name suffix (otherwise "nonsym").
 
         Returns:
             Mean and standard-deviation distance-correlation matrices for the PCA and
@@ -584,6 +587,7 @@ class AllegroEijIcoxxAnalyzer:
         """
         EijFeats_pca = self.symEijFeats_pca if sym else self.EijFeats_pca
         eij_dir = self.output_dir(self.EijAnalysis, sym)
+        suffix = "_sym" if sym else ""
 
         plt.figure(figsize=(4.4, 3.5))
         plt.scatter(
@@ -606,7 +610,7 @@ class AllegroEijIcoxxAnalyzer:
         #ax.yaxis.set_major_locator(MaxNLocator(nbins=ny + 1))
         plt.tight_layout()
         if save_plot:
-            plt.savefig(os.path.join(eij_dir, PCAXijFeats_dist_plot_name+extension), dpi=dpi)
+            plt.savefig(os.path.join(eij_dir, PCAXijFeats_dist_plot_name+suffix+extension), dpi=dpi)
         plt.show()
 
         pd.DataFrame(
@@ -615,7 +619,7 @@ class AllegroEijIcoxxAnalyzer:
                 "PCA2XijFeats": EijFeats_pca[:, 1],
                 "bond distance": self.d.squeeze(),
             }
-        ).to_csv(os.path.join(eij_dir, "PCA_feature_space_distance_data.csv"), index=False)
+        ).to_csv(os.path.join(eij_dir, f"PCA_feature_space_distance_data{suffix}.csv"), index=False)
         sets = {"PCAXijfeats": EijFeats_pca, "d": self.d.squeeze().numpy().reshape(-1)} #"d": StandardScaler().fit_transform(self.d)}  'd': self.d.squeeze().numpy()
         
         mean_mat, std_mat = evaluate_distance_correlation_matrix_bootstrap(
@@ -650,7 +654,7 @@ class AllegroEijIcoxxAnalyzer:
             PCAXijFeats_icoxx_plot_name: Output filename for the saved figure.
             dpi: Saved-figure resolution.
             sym: If True, use the PCA of the symmetric xij features (from
-                ``PCA_symXij``) and save the outputs in the "sym" subfolder (otherwise "nonsym").
+                ``PCA_symXij``) and save the outputs in the "sym" subfolder with a "_sym" file-name suffix (otherwise "nonsym").
 
         Returns:
             Mean and standard-deviation distance-correlation matrices for the PCA and
@@ -658,6 +662,7 @@ class AllegroEijIcoxxAnalyzer:
         """
         EijFeats_pca = self.symEijFeats_pca if sym else self.EijFeats_pca
         eij_dir = self.output_dir(self.EijAnalysis, sym)
+        suffix = "_sym" if sym else ""
 
         icoxxs = self.icohps if icohp else self.icobis
         colorBar_label = "ICOHP (eV)" if icohp else "ICOBI"
@@ -683,7 +688,7 @@ class AllegroEijIcoxxAnalyzer:
         #ax.yaxis.set_major_locator(MaxNLocator(nbins=ny + 1))
         plt.tight_layout()
         if save_plot:
-            plt.savefig(os.path.join(eij_dir, PCAXijFeats_icoxx_plot_name+extension), dpi=dpi)
+            plt.savefig(os.path.join(eij_dir, PCAXijFeats_icoxx_plot_name+suffix+extension), dpi=dpi)
         plt.show()
 
         label = "ICOHP" if icohp else "ICOBI"
@@ -693,7 +698,7 @@ class AllegroEijIcoxxAnalyzer:
                 "PCA2XijFeats": EijFeats_pca[:, 1],
                 colorBar_label: icoxxs.squeeze(),
             }
-        ).to_csv(os.path.join(eij_dir, f"PCA_feature_space_{label.lower()}_data.csv"), index=False)
+        ).to_csv(os.path.join(eij_dir, f"PCA_feature_space_{label.lower()}_data{suffix}.csv"), index=False)
         sets = {"PCAXijfeats": EijFeats_pca, colorBar_label: icoxxs.squeeze().numpy().reshape(-1)} #StandardScaler().fit_transform(icoxxs).ravel()}   
         mean_mat, std_mat = evaluate_distance_correlation_matrix_bootstrap(
             sets=sets,

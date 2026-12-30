@@ -45,9 +45,11 @@ print("number of edges", Eijs.shape[0])
 
 # Run the whole analysis twice: first with the original Eij/xij, then with the
 # symmetric ones (average of the i -> j and j -> i edges). Outputs go to the
-# "nonsym" and "sym" subfolders of EijAnalysis/ and LinearProbe/.
+# "nonsym" and "sym" subfolders of EijAnalysis/ and LinearProbe/, and the
+# symmetric file names also get a "_sym" suffix.
 for sym in (False, True):
     eij_dir = alleg_icoxx.output_dir(alleg_icoxx.EijAnalysis, sym)
+    suffix = "_sym" if sym else ""
     print(f"\n\n########## {'Symmetric' if sym else 'Non-symmetric'} Eij / xij ##########")
 
     # Plot Eij versus ICOHP and report the corresponding correlation metrics.
@@ -107,8 +109,8 @@ for sym in (False, True):
     print("\n\nICOHP, Xij dcor (mean, std):")
     print(XijICOHP_dcor_mean)
     print(XijICOHP_dcor_std)
-    XijICOHP_dcor_mean.to_json(os.path.join(eij_dir, "PCA_ICOHP_dcor_mean.json"), orient="records", indent=4)
-    XijICOHP_dcor_std.to_json(os.path.join(eij_dir, "PCA_ICOHP_dcor_std.json"), orient="records", indent=4)
+    XijICOHP_dcor_mean.to_json(os.path.join(eij_dir, f"PCA_ICOHP_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijICOHP_dcor_std.to_json(os.path.join(eij_dir, f"PCA_ICOHP_dcor_std{suffix}.json"), orient="records", indent=4)
 
     # Repeat the PCA-coloring workflow using ICOBI as the color value for comparison.
     XijICOBI_dcor_mean, XijICOBI_dcor_std = alleg_icoxx.plot_PCAXij_icoxx_and_dcor(
@@ -124,8 +126,8 @@ for sym in (False, True):
     print("\n\nICOBI, Xij dcor (mean, std):")
     print(XijICOBI_dcor_mean)
     print(XijICOBI_dcor_std)
-    XijICOBI_dcor_mean.to_json(os.path.join(eij_dir, "PCA_ICOBI_dcor_mean.json"), orient="records", indent=4)
-    XijICOBI_dcor_std.to_json(os.path.join(eij_dir, "PCA_ICOBI_dcor_std.json"), orient="records", indent=4)
+    XijICOBI_dcor_mean.to_json(os.path.join(eij_dir, f"PCA_ICOBI_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijICOBI_dcor_std.to_json(os.path.join(eij_dir, f"PCA_ICOBI_dcor_std{suffix}.json"), orient="records", indent=4)
 
     # Repeat the PCA-coloring workflow using bond distace as the color value for comparison.
     XijD_dcor_mean_mat, XijD_dcor_std_mat = alleg_icoxx.plot_PCAXijFeats_d_and_dcor(
@@ -140,5 +142,5 @@ for sym in (False, True):
     print("\n\nd, Xij dcor (mean, std):")
     print(XijD_dcor_mean_mat)
     print(XijD_dcor_std_mat)
-    XijD_dcor_mean_mat.to_json(os.path.join(eij_dir, "PCA_distance_dcor_mean.json"), orient="records", indent=4)
-    XijD_dcor_std_mat.to_json(os.path.join(eij_dir, "PCA_distance_dcor_std.json"), orient="records", indent=4)
+    XijD_dcor_mean_mat.to_json(os.path.join(eij_dir, f"PCA_distance_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijD_dcor_std_mat.to_json(os.path.join(eij_dir, f"PCA_distance_dcor_std{suffix}.json"), orient="records", indent=4)
