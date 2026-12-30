@@ -153,6 +153,8 @@ The pipeline creates two output folders in the current working directory if they
 - `EijAnalysis/`
 - `LinearProbe/`
 
+The analysis runs twice: once with the original Allegro $E_{ij}$ and edge features, and once with symmetric versions, where each value is the average of the $i \to j$ and $j \to i$ edges. Every output of the symmetric run has a `_sym` suffix, for example `Eij_vs_ICOHP_sym.png`, `Eij_vs_icohp_data_sym.csv`, `PCA_ICOHP_dcor_mean_sym.json` or `linear_probe_ICOHP_model_sym.pkl`. Both linear probes use the same `material_train_test_split.csv`.
+
 ### `EijAnalysis/` outputs
 
 This folder contains scatter plots and tabular summaries such as:
