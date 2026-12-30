@@ -23,6 +23,7 @@ class Tee:
 
 
 parser = argparse.ArgumentParser(description="Run the Allegro Eij/ICOXX analysis workflow.")
+parser.add_argument("--df-path", type=str, default="mp_data_paths.csv", help="Path to the CSV file with the 'id' and 'mat_path' columns of the structures to analyze.")
 parser.add_argument("--num-dcor-samples", type=int, default=20, help="Number of bootstrap samples for distance-correlation estimation.")
 parser.add_argument("--dcor-sample-size", type=int, default=50000, help="Sample size used within each distance-correlation bootstrap iteration.")
 parser.add_argument("--extension", type=str, default='.png', help="File extension for saved figures, including the leading dot (e.g., .png or .pdf).")
@@ -30,6 +31,7 @@ parser.add_argument("--dpi", type=int, default=800, help="Figure resolution in d
 args = parser.parse_args()
 
 # good numbers are: 20 then 50,000, then 800
+df_path = args.df_path
 num_dcor_samples = args.num_dcor_samples
 dcor_sample_size = args.dcor_sample_size
 extension = args.extension
@@ -40,7 +42,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 #device ='cpu'
 # Initialize the analysis pipeline with the structure metadata CSV and trained model.
 alleg_icoxx = AllegroEijIcoxxAnalyzer(
-    df_path="mp_data_paths.csv",
+    df_path=df_path,
     model_path="Allegro-OAM-L-0.1.nequip.zip",
     device=device,
 )
