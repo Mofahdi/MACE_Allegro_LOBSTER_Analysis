@@ -34,97 +34,111 @@ alleg_icoxx = AllegroEijIcoxxAnalyzer(
 # We also output them here in case someone needs to process them differently
 ids, Eijs, xijFeats, icohps, icobis, dists = alleg_icoxx.get_Eijs_XijFeats_icoxxs()
 
-# Reduce the Xij feature matrix to a 2D PCA space for visualization and downstream analysis.
+# Reduce the Xij feature matrices (original and symmetric) to 2D PCA spaces
+# for visualization and downstream analysis.
 PCAXijFeats_var = alleg_icoxx.PCA_Xij()
 print("PCA EijFeats variation:", PCAXijFeats_var)
+PCAsymXijFeats_var = alleg_icoxx.PCA_symXij()
+print("PCA symmetric EijFeats variation:", PCAsymXijFeats_var)
 print("number of edges", Eijs.shape[0])
 
 
-# Plot Eij versus ICOHP and report the corresponding correlation metrics.
-PCorr_ICOHP, dcor_ICOHP = alleg_icoxx.plot_Eij_icoxx(
-    icohp=True,
-    save_plot=True,
-    Eij_icoxx_plot_name="Eij_vs_ICOHP",
-    extension = extension,
-    dpi=dpi,
-)
-print("Eij and ICOHP Pearson and dcor Correlations:", PCorr_ICOHP, float(dcor_ICOHP))
+# Run the whole analysis twice: first with the original Eij/xij, then with the
+# symmetric ones (average of the i -> j and j -> i edges). Outputs of the
+# symmetric run get a "_sym" suffix.
+for sym in (False, True):
+    suffix = "_sym" if sym else ""
+    print(f"\n\n########## {'Symmetric' if sym else 'Non-symmetric'} Eij / xij ##########")
 
-# Plot Eij versus ICOBI as a complementary comparison to the ICOHP analysis.
-PCorr_ICOBI, dcor_ICOBI = alleg_icoxx.plot_Eij_icoxx(
-    icohp=False,
-    save_plot=True,
-    Eij_icoxx_plot_name="Eij_vs_ICOBI",
-    extension = extension,
-    dpi=dpi,
-)
-print("Eij and ICOBI Pearson and dcor Correlations:", PCorr_ICOBI, float(dcor_ICOBI))
+    # Plot Eij versus ICOHP and report the corresponding correlation metrics.
+    PCorr_ICOHP, dcor_ICOHP = alleg_icoxx.plot_Eij_icoxx(
+        icohp=True,
+        save_plot=True,
+        Eij_icoxx_plot_name="Eij_vs_ICOHP",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("Eij and ICOHP Pearson and dcor Correlations:", PCorr_ICOHP, float(dcor_ICOHP))
 
-# Plot Eij versus bond distance and report Pearson and distance-correlation values.
-Pcorr_d, dcor_d = alleg_icoxx.plot_Eij_d(
-    save_plot=True,
-    Eij_icoxx_plot_name="Eij_vs_distance",
-    extension = extension,
-    dpi=dpi,
-)
-print("Eij and bond length Pearson and dcor Correlations:", Pcorr_d, float(dcor_d))
+    # Plot Eij versus ICOBI as a complementary comparison to the ICOHP analysis.
+    PCorr_ICOBI, dcor_ICOBI = alleg_icoxx.plot_Eij_icoxx(
+        icohp=False,
+        save_plot=True,
+        Eij_icoxx_plot_name="Eij_vs_ICOBI",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("Eij and ICOBI Pearson and dcor Correlations:", PCorr_ICOBI, float(dcor_ICOBI))
 
-
-
-print('\n\nICOHP Linear Probe....')
-alleg_icoxx.fit_linProb(icohp = True, extension = extension, dpi = dpi)
-
-print('\nICOBI Linear Probe....')
-alleg_icoxx.fit_linProb(icohp = False, extension = extension, dpi = dpi)
-
-
-
-# Visualize the PCA-reduced xij feature space colored by ICOHP and
-# compute the distance-correlation matrix between the PCA components and ICOHP.
-XijICOHP_dcor_mean, XijICOHP_dcor_std = alleg_icoxx.plot_PCAXij_icoxx_and_dcor(
-    num_dcor_samples=num_dcor_samples,
-    dcor_sample_size=dcor_sample_size,
-    icohp=True,
-    save_plot=True,
-    PCAXijFeats_icoxx_plot_name="PCA_feature_space_ICOHP",
-    extension = extension,
-    dpi=dpi,
-)
-print("\n\nICOHP, Xij dcor (mean, std):")
-print(XijICOHP_dcor_mean)
-print(XijICOHP_dcor_std)
-XijICOHP_dcor_mean.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_ICOHP_dcor_mean.json"), orient="records", indent=4)
-XijICOHP_dcor_std.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_ICOHP_dcor_std.json"), orient="records", indent=4)
-
-# Repeat the PCA-coloring workflow using ICOBI as the color value for comparison.
-XijICOBI_dcor_mean, XijICOBI_dcor_std = alleg_icoxx.plot_PCAXij_icoxx_and_dcor(
-    num_dcor_samples=num_dcor_samples,
-    dcor_sample_size=dcor_sample_size,
-    icohp=False,
-    save_plot=True,
-    PCAXijFeats_icoxx_plot_name="PCA_feature_space_ICOBI",
-    extension = extension,
-    dpi=dpi,
-)
-print("\n\nICOBI, Xij dcor (mean, std):")
-print(XijICOBI_dcor_mean)
-print(XijICOBI_dcor_std)
-XijICOBI_dcor_mean.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_ICOBI_dcor_mean.json"), orient="records", indent=4)
-XijICOBI_dcor_std.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_ICOBI_dcor_std.json"), orient="records", indent=4)
-
-# Repeat the PCA-coloring workflow using bond distace as the color value for comparison.
-XijD_dcor_mean_mat, XijD_dcor_std_mat = alleg_icoxx.plot_PCAXijFeats_d_and_dcor(
-    num_dcor_samples=num_dcor_samples,
-    dcor_sample_size=dcor_sample_size,
-    save_plot=True,
-    PCAXijFeats_dist_plot_name="PCA_feature_space_distance",
-    extension = extension,
-    dpi=dpi,
-)
-print("\n\nd, Xij dcor (mean, std):")
-print(XijD_dcor_mean_mat)
-print(XijD_dcor_std_mat)
-XijD_dcor_mean_mat.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_distance_dcor_mean.json"), orient="records", indent=4)
-XijD_dcor_std_mat.to_json(os.path.join(alleg_icoxx.EijAnalysis, "PCA_distance_dcor_std.json"), orient="records", indent=4)
+    # Plot Eij versus bond distance and report Pearson and distance-correlation values.
+    Pcorr_d, dcor_d = alleg_icoxx.plot_Eij_d(
+        save_plot=True,
+        Eij_icoxx_plot_name="Eij_vs_distance",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("Eij and bond length Pearson and dcor Correlations:", Pcorr_d, float(dcor_d))
 
 
+
+    print('\n\nICOHP Linear Probe....')
+    alleg_icoxx.fit_linProb(icohp = True, extension = extension, dpi = dpi, sym = sym)
+
+    print('\nICOBI Linear Probe....')
+    alleg_icoxx.fit_linProb(icohp = False, extension = extension, dpi = dpi, sym = sym)
+
+
+
+    # Visualize the PCA-reduced xij feature space colored by ICOHP and
+    # compute the distance-correlation matrix between the PCA components and ICOHP.
+    XijICOHP_dcor_mean, XijICOHP_dcor_std = alleg_icoxx.plot_PCAXij_icoxx_and_dcor(
+        num_dcor_samples=num_dcor_samples,
+        dcor_sample_size=dcor_sample_size,
+        icohp=True,
+        save_plot=True,
+        PCAXijFeats_icoxx_plot_name="PCA_feature_space_ICOHP",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("\n\nICOHP, Xij dcor (mean, std):")
+    print(XijICOHP_dcor_mean)
+    print(XijICOHP_dcor_std)
+    XijICOHP_dcor_mean.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_ICOHP_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijICOHP_dcor_std.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_ICOHP_dcor_std{suffix}.json"), orient="records", indent=4)
+
+    # Repeat the PCA-coloring workflow using ICOBI as the color value for comparison.
+    XijICOBI_dcor_mean, XijICOBI_dcor_std = alleg_icoxx.plot_PCAXij_icoxx_and_dcor(
+        num_dcor_samples=num_dcor_samples,
+        dcor_sample_size=dcor_sample_size,
+        icohp=False,
+        save_plot=True,
+        PCAXijFeats_icoxx_plot_name="PCA_feature_space_ICOBI",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("\n\nICOBI, Xij dcor (mean, std):")
+    print(XijICOBI_dcor_mean)
+    print(XijICOBI_dcor_std)
+    XijICOBI_dcor_mean.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_ICOBI_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijICOBI_dcor_std.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_ICOBI_dcor_std{suffix}.json"), orient="records", indent=4)
+
+    # Repeat the PCA-coloring workflow using bond distace as the color value for comparison.
+    XijD_dcor_mean_mat, XijD_dcor_std_mat = alleg_icoxx.plot_PCAXijFeats_d_and_dcor(
+        num_dcor_samples=num_dcor_samples,
+        dcor_sample_size=dcor_sample_size,
+        save_plot=True,
+        PCAXijFeats_dist_plot_name="PCA_feature_space_distance",
+        extension = extension,
+        dpi=dpi,
+        sym=sym,
+    )
+    print("\n\nd, Xij dcor (mean, std):")
+    print(XijD_dcor_mean_mat)
+    print(XijD_dcor_std_mat)
+    XijD_dcor_mean_mat.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_distance_dcor_mean{suffix}.json"), orient="records", indent=4)
+    XijD_dcor_std_mat.to_json(os.path.join(alleg_icoxx.EijAnalysis, f"PCA_distance_dcor_std{suffix}.json"), orient="records", indent=4)
