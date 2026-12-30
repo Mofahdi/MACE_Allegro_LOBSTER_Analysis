@@ -153,7 +153,18 @@ The pipeline creates two output folders in the current working directory if they
 - `EijAnalysis/`
 - `LinearProbe/`
 
-The analysis runs twice: once with the original Allegro $E_{ij}$ and edge features, and once with symmetric versions, where each value is the average of the $i \to j$ and $j \to i$ edges. Each output folder has a `nonsym/` and a `sym/` subfolder for the two runs, and the symmetric file names also have a `_sym` suffix, for example `EijAnalysis/nonsym/Eij_vs_ICOHP.png` and `EijAnalysis/sym/Eij_vs_ICOHP_sym.png`. Both linear probes use the same `LinearProbe/material_train_test_split.csv`. Everything printed during each run is also saved to `EijAnalysis/nonsym/analysis_output.txt` or `EijAnalysis/sym/analysis_output_sym.txt`.
+The analysis runs twice: once with the original Allegro $E_{ij}$ and edge features, and once with symmetric versions, where each value is the average of the $i \to j$ and $j \to i$ edges. Each output folder has a `nonsym/` and a `sym/` subfolder for the two runs, and the symmetric file names also have a `_sym` suffix, for example `EijAnalysis/nonsym/Eij_vs_ICOHP.png` and `EijAnalysis/sym/Eij_vs_ICOHP_sym.png`. Both linear probes use the same `LinearProbe/material_train_test_split.csv`.
+
+### Log files
+
+Everything printed during each run is shown in the terminal and also saved to a log file in that run's `EijAnalysis/` subfolder:
+
+| Run | Log file |
+| --- | --- |
+| Non-symmetric | `EijAnalysis/nonsym/analysis_output.txt` |
+| Symmetric | `EijAnalysis/sym/analysis_output_sym.txt` |
+
+Each log contains the PCA explained variance, the number of edges, the Pearson and distance correlations, the linear-probe MAE and R², and the distance-correlation matrices. Each new run overwrites the log from the previous run.
 
 ### `EijAnalysis/` outputs
 
@@ -177,6 +188,7 @@ This folder contains scatter plots and tabular summaries such as:
 - `PCA_ICOHP_dcor_std.json`
 - `PCA_ICOBI_dcor_mean.json`
 - `PCA_ICOBI_dcor_std.json`
+- `analysis_output.txt` (log of the printed output)
 
 ### `LinearProbe/` outputs
 
