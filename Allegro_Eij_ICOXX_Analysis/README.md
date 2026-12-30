@@ -84,7 +84,7 @@ Allegro-OAM-L-0.1.nequip.zip
 
 The default script uses:
 
-- `df_path="mp_data_paths.csv"`
+- `df_path="mp_data_paths.csv"` (change it with `--df-path`)
 - `model_path="Allegro-OAM-L-0.1.nequip.zip"`
 
 ## How the analysis works
@@ -138,6 +138,7 @@ Command-line arguments:
 
 | Argument | Default | Description |
 | --- | --- | --- |
+| `--df-path` | `mp_data_paths.csv` | Path to the CSV file with the `id` and `mat_path` columns of the structures to analyze. |
 | `--num-dcor-samples` | `20` | Number of bootstrap samples used for distance-correlation estimates. |
 | `--dcor-sample-size` | `50000` | Number of observations sampled in each bootstrap iteration. |
 | `--extension` | `.png` | File extension for saved figures, including the leading dot (for example, `.png`, `.pdf`, or `.jpg`). |
